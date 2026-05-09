@@ -1,0 +1,6 @@
+pikepdf>=9.0.0
+pymupdf>=1.24.0
+Pillow>=10.0.0
+click>=8.1.0
+requests>=2.31.0
+flask>=3.0.0

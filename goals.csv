@@ -1,0 +1,24 @@
+Title,Description,Source,Goal,Misc (Testing Type)
+Document Title,Metadata must contain a descriptive dc:title in the XMP stream and be set to display in the window title bar.,Matterhorn FC 06-003; WCAG 2.4.2,Ensures users know which document is open.,"Machine (M) [1, 2, 3]"
+Primary Language,"A default natural language must be declared in the document catalog (e.g., de-CH).",Matterhorn FC 11-001; PDF/UA 7.1,Allows screen readers to use correct pronunciation.,Machine (M) ``
+PDF/UA Identifier,The XMP metadata must include the pdfuaid:part entry to signal conformance.,Matterhorn FC 06-002; ISO 14289-1,Validates technical accessibility format.,Machine (M) ``
+Tag Tree Presence,"All ""real content"" (meaningful information) must be enclosed in a logical <StructTreeRoot>.",Matterhorn FC 01-005; PDF/UA 7.1,Essential backbone for assistive technology interaction.,Machine (M) ``
+Artifact Marking,"Decorative elements (lines, page numbers, backgrounds) must be marked as Artifact and excluded from the tag tree.",Matterhorn FC 01-001; PDF/UA 7.1,Prevents screen readers from announcing redundant visual noise.,Human (H) ``
+Heading Hierarchy,"Headings must use H1-H6 tags in a nested order; skipping levels (e.g., H1 to H3) is a failure in UA-1.",WCAG 1.3.1; Matterhorn FC 14-003,Allows users to skim and navigate via structure.,Machine (M) ``
+List Structure,"Lists must use a proper parent-child relationship: <L> (parent), <LI> (item), <Lbl> (label), and <LBody> (content).",Matterhorn Checkpoint 16; PDF21,Ensures screen readers identify and count list items correctly.,Machine (M) ``
+Table Markup,Tables must have headers (<TH>) with a defined Scope and clear row/column relationships.,WCAG 1.3.1; Matterhorn FC 15-001,Makes data tables understandable for blind users.,Human (H) ``
+Alternative Text,Every meaningful image or figure must have a concise Alt attribute describing its purpose.,WCAG 1.1.1; Matterhorn FC 13-001,Provides textual descriptions for visual content.,"Human (H) [4, 5, 6]"
+Unicode Mapping,All characters in the document must map to valid Unicode values.,Matterhorn Checkpoint 10; ISO 14289-1,"Prevents ""garbled"" text when read by assistive software.",Machine (M) ``
+Font Embedding,All fonts used in the document must be embedded and legally permissible for redistribution.,PDF/UA 7.1; Matterhorn Checkpoint 31,Ensures visual consistency and font availability for magnification.,Machine (M) ``
+Logical Reading Order,The order of tags in the structure tree must match the visual and pedagogical flow of the document.,WCAG 1.3.2; Matterhorn FC 09-001,"Prevents content from being read out of order (e.g., in multi-column layouts).",Human (H) ``
+Color Contrast,Text-to-background contrast must be at least 4.5:1 (3:1 for large text).,WCAG 1.4.3; EN 301 549 10.1.4,Ensures readability for users with low vision or color blindness.,"Machine (M) [7, 6, 8]"
+Tab Order,Interactive form fields and links must follow a logical sequence via the Tab key.,WCAG 2.4.3; Matterhorn FC 28-001,Crucial for users who navigate exclusively with a keyboard.,"Human (H) [9, 1, 5]"
+Form Labels,Every form field must have a programmatically associated label or Name (tooltip).,WCAG 3.3.2; Matterhorn FC 11-005,Informs users what input is required in each field.,"Human (H) [9, 1, 8]"
+Descriptive Links,"Hyperlinks must have anchor text that describes the destination (avoid ""click here"").",WCAG 2.4.4; Matterhorn FC 13-002,Provides context for users navigating list of links.,"Human (H) [5, 8, 10]"
+MathML for STEM,Scientific/math formulas should be tagged as Formula with MathML support or a LaTeX Alt description.,Matterhorn FC 17-001; PDF/UA-2,Vital for higher-ed (ETH/EPFL) STEM accessibility.,Human (H) ``
+Reflow Support,Document must support reflow to 320 CSS pixels without requiring horizontal scrolling.,EN 301 549 10.1.4.10; WCAG 1.4.10,Supports mobile reading and extreme zoom.,Machine (M) ``
+Security Permissions,"Permissions must allow ""content copying for accessibility"" so screen readers can extract text.",Matterhorn Checkpoint 26; BehiG,"Prevents ""locking out"" assistive technology.",Machine (M) ``
+Namespaces,Documents should support the PDF 2.0 namespace concept for modern semantic tagging.,ISO 14289-2 (PDF/UA-2),Future-proofing for multi-format semantic integration.,Machine (M) ``
+Consistent Help,"If a help link or mechanism is present, it must be located in a consistent place across all pages.",WCAG 2.2 (3.2.6),Reduces cognitive load for students with neurodivergence.,Human (H) ``
+Target Size,Interactive buttons or checkboxes must have a minimum area of 24x24 CSS pixels.,WCAG 2.2 (2.5.8),Prevents accidental clicks for users with motor impairments.,Machine (M) ``
+Semantic Tags (New),"Use of <Aside>, <DocumentFragment>, and <FENote> for footnotes rather than generic tags.",PDF/UA-2; ISO 32000-2,Improves structural clarity for complex academic papers.,Machine (M) ``

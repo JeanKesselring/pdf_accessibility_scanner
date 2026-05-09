@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Accessibility Scanner</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f0f4f8;
+      color: #1e293b;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 600; }
+    header p  { font-size: 0.8rem; color: #94a3b8; margin-top: 2px; }
+
+    .container { max-width: 1440px; margin: 0 auto; padding: 1.5rem 2rem; }
+
+    /* ── Upload section ── */
+    #upload-section { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+
+    #dropzone {
+      width: 100%;
+      max-width: 640px;
+      border: 2.5px dashed #94a3b8;
+      border-radius: 14px;
+      padding: 3.5rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: #fff;
+    }
+    #dropzone.dragover { border-color: #3b82f6; background: #eff6ff; }
+    #dropzone svg { opacity: 0.35; margin-bottom: 0.75rem; }
+    #dropzone p { color: #64748b; font-size: 0.95rem; }
+    #dropzone strong { color: #3b82f6; }
+    #file-input { display: none; }
+
+    #options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+      font-size: 0.875rem;
+      color: #475569;
+    }
+    #options label { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+    #options input[type=text] {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 0.3rem 0.6rem;
+      font-size: 0.875rem;
+      width: 160px;
+    }
+
+    /* ── Summary bar ── */
+    #summary-bar {
+      display: none;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .summary-chip {
+      padding: 0.35rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .chip-total   { background: #e2e8f0; color: #475569; }
+    .chip-pass    { background: #dcfce7; color: #166534; }
+    .chip-fail    { background: #fee2e2; color: #991b1b; }
+    .chip-warning { background: #fef9c3; color: #713f12; }
+    .chip-error   { background: #ede9fe; color: #4c1d95; }
+    #summary-title { font-weight: 700; font-size: 1rem; flex: 1 1 100%; }
+
+    /* ── Main layout ── */
+    #main-section {
+      display: none;
+      gap: 1.25rem;
+    }
+    #main-section.visible { display: flex; }
+
+    /* Check sidebar */
+    #check-sidebar {
+      width: 320px;
+      flex-shrink: 0;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+      overflow-y: auto;
+      max-height: calc(100vh - 220px);
+    }
+    #check-sidebar h2 {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: #94a3b8;
+      padding: 0.9rem 1rem 0.5rem;
+      position: sticky;
+      top: 0;
+      background: #fff;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      padding: 0.65rem 1rem;
+      cursor: pointer;
+      border-radius: 0;
+      transition: background 0.1s;
+      border-bottom: 1px solid #f8fafc;
+    }
+    .check-item:hover { background: #f8fafc; }
+    .check-item.selected { background: #eff6ff; }
+    .check-item.pending  { opacity: 0.45; }
+
+    .check-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+    .check-body { flex: 1; min-width: 0; }
+    .check-name {
+      font-size: 0.85rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .check-name .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #3b82f6;
+      flex-shrink: 0;
+    }
+    .check-msg {
+      font-size: 0.72rem;
+      color: #64748b;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ai-badge {
+      font-size: 0.6rem;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    /* ── PDF viewer ── */
+    #pdf-viewer {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    #page-nav {
+      display: none;
+      align-items: center;
+      gap: 0.75rem;
+      background: #fff;
+      border-radius: 10px;
+      padding: 0.5rem 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+      font-size: 0.875rem;
+    }
+    #page-nav.visible { display: flex; }
+    #page-nav button {
+      background: #f1f5f9;
+      border: none;
+      border-radius: 6px;
+      padding: 0.3rem 0.7rem;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    #page-nav button:hover { background: #e2e8f0; }
+    #page-nav button:disabled { opacity: 0.35; cursor: default; }
+    #page-indicator { font-weight: 500; color: #475569; }
+    #overlay-toggle {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.8rem;
+      color: #475569;
+      cursor: pointer;
+    }
+
+    #page-container {
+      position: relative;
+      display: inline-block;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.12);
+      overflow: hidden;
+      align-self: flex-start;
+      max-width: 100%;
+    }
+    #page-img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+    #overlay-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .overlay-box {
+      position: absolute;
+      border-radius: 3px;
+      border: 2px solid;
+      transition: opacity 0.2s;
+      pointer-events: all;
+      cursor: pointer;
+    }
+    .overlay-box.fail    { border-color: #ef4444; background: rgba(239,68,68,0.12); }
+    .overlay-box.warning { border-color: #f59e0b; background: rgba(245,158,11,0.12); }
+    .overlay-box.dimmed  { opacity: 0.15 !important; }
+    /* Page-level overlays (e.g. whole page missing tab order) use a dashed frame */
+    .overlay-box.page-level {
+      border-style: dashed;
+      border-width: 3px;
+      border-radius: 0;
+      background: transparent;
+    }
+    .overlay-box.page-level:hover { background: rgba(0,0,0,0.04); }
+
+    .overlay-tooltip {
+      position: fixed;
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 0.75rem;
+      max-width: 240px;
+      z-index: 999;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,.25);
+      line-height: 1.4;
+    }
+    .overlay-tooltip strong { display: block; margin-bottom: 2px; }
+
+    #no-overlays-msg {
+      display: none;
+      color: #94a3b8;
+      font-size: 0.8rem;
+      padding: 0.5rem 0;
+      font-style: italic;
+    }
+
+    /* ── Per-page issues panel ── */
+    #page-issues {
+      width: 240px;
+      flex-shrink: 0;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+      overflow-y: auto;
+      max-height: calc(100vh - 220px);
+      align-self: flex-start;
+    }
+    #page-issues h2 {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: #94a3b8;
+      padding: 0.9rem 1rem 0.5rem;
+      position: sticky;
+      top: 0;
+      background: #fff;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .page-issue-item {
+      display: flex;
+      gap: 0.5rem;
+      padding: 0.6rem 0.85rem;
+      border-bottom: 1px solid #f8fafc;
+      border-left: 3px solid transparent;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .page-issue-item:hover { background: #f8fafc; }
+    .page-issue-item.fail    { border-left-color: #ef4444; }
+    .page-issue-item.warning { border-left-color: #f59e0b; }
+    .page-issue-item.error   { border-left-color: #7c3aed; }
+    .pi-icon { font-size: 0.85rem; flex-shrink: 0; margin-top: 1px; }
+    .pi-name { font-size: 0.78rem; font-weight: 600; color: #334155; line-height: 1.3; }
+    .pi-msg  { font-size: 0.68rem; color: #64748b; margin-top: 2px; line-height: 1.35; }
+    .page-issues-ok {
+      padding: 1.25rem 1rem;
+      color: #16a34a;
+      font-size: 0.8rem;
+      text-align: center;
+    }
+    .page-issues-empty {
+      padding: 1.25rem 1rem;
+      color: #94a3b8;
+      font-size: 0.8rem;
+      text-align: center;
+      font-style: italic;
+    }
+    .pi-section-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #94a3b8;
+      padding: 0.5rem 0.85rem 0.25rem;
+      background: #f8fafc;
+    }
+    .pi-section-sep {
+      border-top: 1px solid #e2e8f0;
+      margin-top: 0.25rem;
+    }
+
+    /* ── Synthesis section ── */
+    #synthesis-section {
+      display: none;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+      padding: 1.5rem;
+      margin-top: 0.5rem;
+    }
+    #synthesis-section.visible { display: block; }
+    #synthesis-section h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    #synthesis-text {
+      font-size: 0.9rem;
+      line-height: 1.7;
+      color: #334155;
+    }
+    #synthesis-text p { margin-bottom: 0.75rem; }
+    #synthesis-text p:last-child { margin-bottom: 0; }
+    #synthesis-text strong { font-weight: 600; }
+    #synthesis-loading {
+      color: #94a3b8;
+      font-size: 0.875rem;
+      font-style: italic;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    /* ── Spinner ── */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid #cbd5e1;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Progress header in sidebar ── */
+    #scan-progress {
+      font-size: 0.75rem;
+      color: #64748b;
+      padding: 0.4rem 1rem 0.6rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    #progress-bar-wrap {
+      flex: 1;
+      height: 4px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    #progress-bar {
+      height: 100%;
+      background: #3b82f6;
+      border-radius: 999px;
+      transition: width 0.3s;
+      width: 0%;
+    }
+
+    /* ── Tooltip singleton ── */
+    #tooltip { display: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>PDF Accessibility Scanner</h1>
+    <p>WCAG · PDF/UA · Matterhorn Protocol · EN 301 549</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Upload -->
+  <div id="upload-section">
+    <div id="dropzone" onclick="document.getElementById('file-input').click()">
+      <svg width="48" height="48" fill="none" stroke="#64748b" stroke-width="1.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M12 16v-8m0 0-3 3m3-3 3 3M6.75 19.5A4.5 4.5 0 0 1 5.25 11a5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/>
+      </svg>
+      <p><strong>Drop a PDF here</strong> or click to browse</p>
+      <p style="margin-top:0.4rem;font-size:0.78rem">Checks 23 accessibility criteria</p>
+    </div>
+    <input type="file" id="file-input" accept=".pdf">
+
+    <div id="options">
+      <label>
+        <input type="checkbox" id="skip-ai">
+        Skip AI checks (faster)
+      </label>
+      <label>
+        Model:
+        <input type="text" id="model-input" value="gemma4:e4b" placeholder="gemma4:e4b">
+      </label>
+      <label>
+        Ollama URL:
+        <input type="text" id="url-input" value="http://localhost:11434" style="width:190px">
+      </label>
+    </div>
+  </div>
+
+  <!-- Summary bar -->
+  <div id="summary-bar">
+    <span id="summary-title"></span>
+    <span class="summary-chip chip-total"  id="chip-total"></span>
+    <span class="summary-chip chip-pass"   id="chip-pass"></span>
+    <span class="summary-chip chip-fail"   id="chip-fail"></span>
+    <span class="summary-chip chip-warning"id="chip-warning"></span>
+    <span class="summary-chip chip-error"  id="chip-error" style="display:none"></span>
+  </div>
+
+  <!-- Main: sidebar + viewer -->
+  <div id="main-section">
+
+    <div id="check-sidebar">
+      <h2>Checks</h2>
+      <div id="scan-progress">
+        <div class="spinner"></div>
+        <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+        <span id="progress-label">Starting…</span>
+      </div>
+      <div id="check-list"></div>
+    </div>
+
+    <div id="pdf-viewer">
+      <div id="page-nav">
+        <button id="btn-prev" onclick="changePage(-1)" disabled>&#8249;</button>
+        <span id="page-indicator">Page 1</span>
+        <button id="btn-next" onclick="changePage(1)" disabled>&#8250;</button>
+        <label id="overlay-toggle">
+          <input type="checkbox" id="overlays-on" checked onchange="renderOverlays()">
+          Show overlays
+        </label>
+        <span id="no-overlays-msg">No visual markers for this check</span>
+      </div>
+      <div style="display:flex;gap:0.75rem;align-items:flex-start">
+        <div id="page-container">
+          <img id="page-img" alt="PDF page">
+          <div id="overlay-layer"></div>
+        </div>
+        <div id="page-issues" style="display:none">
+          <h2 id="page-issues-title">Page issues</h2>
+          <div id="page-issues-list"><div class="page-issues-empty">Scan in progress…</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Synthesis -->
+  <div id="synthesis-section">
+    <h2>
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.091Z"/>
+      </svg>
+      Accessibility Report (generated by AI)
+    </h2>
+    <div id="synthesis-loading">Generating report…</div>
+    <div id="synthesis-text"></div>
+  </div>
+
+</div>
+
+<!-- Tooltip -->
+<div id="tooltip" class="overlay-tooltip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
+<script>
+const state = {
+  checks: [],
+  pages: [],
+  overlays: [],
+  currentPage: 0,
+  selectedCheckId: null,
+  totalChecks: 0,
+  scanning: false,
+};
+
+const STATUS_ICON = {
+  pass:    '✅',
+  fail:    '❌',
+  warning: '⚠️',
+  error:   '🔴',
+  pending: '·',
+};
+
+// ── Drag-and-drop wiring ──────────────────────────────────────────────────────
+const dropzone  = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', ()  => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.pdf')) startScan(file);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) startScan(fileInput.files[0]);
+});
+
+// ── Start scan ────────────────────────────────────────────────────────────────
+async function startScan(file) {
+  if (state.scanning) return;
+  state.scanning = true;
+  resetUI();
+
+  document.getElementById('upload-section').style.display = 'none';
+  document.getElementById('main-section').classList.add('visible');
+
+  const fd = new FormData();
+  fd.append('pdf', file);
+  fd.append('skip_ai', document.getElementById('skip-ai').checked ? 'true' : 'false');
+  fd.append('model',   document.getElementById('model-input').value.trim());
+  fd.append('url',     document.getElementById('url-input').value.trim());
+
+  let jobId;
+  try {
+    const res = await fetch('/scan', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.error) { alert(data.error); resetToUpload(); return; }
+    jobId = data.job_id;
+  } catch(e) { alert('Upload failed: ' + e); resetToUpload(); return; }
+
+  const evtSource = new EventSource(`/stream/${jobId}`);
+  evtSource.onmessage = e => handleEvent(JSON.parse(e.data), evtSource);
+  evtSource.onerror = () => { evtSource.close(); state.scanning = false; };
+}
+
+// ── SSE event handler ─────────────────────────────────────────────────────────
+function handleEvent(msg, evtSource) {
+  if (msg.type === 'started') {
+    state.totalChecks = msg.total;
+    updateProgress(0, msg.total);
+  }
+  else if (msg.type === 'check') {
+    state.checks.push(msg);
+    addCheckToList(msg);
+    updateProgress(msg.index + 1, state.totalChecks);
+  }
+  else if (msg.type === 'page') {
+    state.pages.push(msg);
+    if (state.pages.length === 1) {
+      document.getElementById('page-nav').classList.add('visible');
+      renderPage(0);
+      updatePageIssuesPanel();
+    }
+    updatePageNav();
+  }
+  else if (msg.type === 'done') {
+    state.overlays = msg.overlays || [];
+    state.scanning = false;
+    evtSource.close();
+    finalize(msg.summary, msg.synthesis);
+    renderPage(state.currentPage);
+    renderOverlays();           // img already loaded; onload won't re-fire for same src
+    updatePageIssuesPanel();
+  }
+  else if (msg.type === 'error') {
+    evtSource.close();
+    state.scanning = false;
+    alert('Scan error: ' + msg.message);
+    resetToUpload();
+  }
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────────────
+function resetUI() {
+  state.checks = []; state.pages = []; state.overlays = [];
+  state.currentPage = 0; state.selectedCheckId = null; state.totalChecks = 0;
+  document.getElementById('check-list').innerHTML = '';
+  document.getElementById('summary-bar').style.display = 'none';
+  document.getElementById('scan-progress').style.display = 'flex';
+  document.getElementById('synthesis-section').classList.remove('visible');
+  document.getElementById('synthesis-text').textContent = '';
+  document.getElementById('synthesis-loading').style.display = 'block';
+  document.getElementById('page-nav').classList.remove('visible');
+  document.getElementById('overlay-layer').innerHTML = '';
+  document.getElementById('page-img').src = '';
+  document.getElementById('no-overlays-msg').style.display = 'none';
+  document.getElementById('page-issues').style.display = 'none';
+}
+
+function resetToUpload() {
+  document.getElementById('upload-section').style.display = '';
+  document.getElementById('main-section').classList.remove('visible');
+  fileInput.value = '';
+  state.scanning = false;
+}
+
+function updateProgress(done, total) {
+  const pct = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = `${done} / ${total}`;
+}
+
+function addCheckToList(check) {
+  const list = document.getElementById('check-list');
+  const el = document.createElement('div');
+  el.className = 'check-item';
+  el.id = `ci-${check.id}`;
+  el.onclick = () => selectCheck(check.id);
+
+  const hasDot = check.has_locations;
+  el.innerHTML = `
+    <span class="check-icon">${STATUS_ICON[check.status] || '·'}</span>
+    <div class="check-body">
+      <div class="check-name">
+        ${escHtml(check.name)}
+        ${hasDot ? '<span class="dot" title="Has visual markers"></span>' : ''}
+        ${check.ai_assessed ? '<span class="ai-badge">AI</span>' : ''}
+      </div>
+      <div class="check-msg" title="${escHtml(check.message)}">${escHtml(check.message)}</div>
+    </div>`;
+  list.appendChild(el);
+}
+
+function selectCheck(checkId) {
+  // Toggle off if clicking the same check
+  if (state.selectedCheckId === checkId) {
+    state.selectedCheckId = null;
+  } else {
+    state.selectedCheckId = checkId;
+  }
+
+  // Highlight sidebar item
+  document.querySelectorAll('.check-item').forEach(el => el.classList.remove('selected'));
+  if (state.selectedCheckId) {
+    const el = document.getElementById(`ci-${state.selectedCheckId}`);
+    if (el) el.classList.add('selected');
+
+    // Jump to first page that has overlays for this check
+    const firstOverlay = state.overlays.find(o => o.check_id === state.selectedCheckId);
+    if (firstOverlay !== undefined && firstOverlay.page !== state.currentPage) {
+      state.currentPage = firstOverlay.page;
+      renderPage(state.currentPage);
+    } else {
+      renderOverlays();
+    }
+  } else {
+    renderOverlays();
+  }
+
+  // Show "no markers" message for checks without locations
+  const hasMarkers = state.overlays.some(o => o.check_id === state.selectedCheckId);
+  const noMsg = document.getElementById('no-overlays-msg');
+  noMsg.style.display = (state.selectedCheckId && !hasMarkers) ? 'inline' : 'none';
+}
+
+// ── Page rendering ────────────────────────────────────────────────────────────
+function renderPage(idx) {
+  const pg = state.pages[idx];
+  if (!pg) return;
+  state.currentPage = idx;
+  const img = document.getElementById('page-img');
+  img.onload = () => { renderOverlays(); updatePageIssuesPanel(); };
+  img.src = `data:image/png;base64,${pg.image}`;
+  if (img.complete) { renderOverlays(); updatePageIssuesPanel(); }
+  updatePageNav();
+}
+
+function updatePageIssuesPanel() {
+  const panel = document.getElementById('page-issues');
+  const list  = document.getElementById('page-issues-list');
+  const title = document.getElementById('page-issues-title');
+
+  if (!state.pages.length) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  title.textContent = `Page ${state.currentPage + 1} — issues`;
+
+  if (state.scanning) {
+    list.innerHTML = '<div class="page-issues-empty">Scan in progress…</div>';
+    return;
+  }
+
+  const ORDER = { fail: 0, error: 1, warning: 2, pass: 3 };
+
+  // ── Page-specific issues (have overlay rects on this page) ──────────────
+  const pageOverlays = state.overlays.filter(o => o.page === state.currentPage);
+  const byCheck = {};
+  pageOverlays.forEach(o => {
+    if (!byCheck[o.check_id]) {
+      byCheck[o.check_id] = { name: o.check_name, status: o.status, messages: new Set() };
+    }
+    if (o.message) byCheck[o.check_id].messages.add(o.message);
+    const rank = { fail: 3, error: 2, warning: 1, pass: 0 };
+    if ((rank[o.status] || 0) > (rank[byCheck[o.check_id].status] || 0))
+      byCheck[o.check_id].status = o.status;
+  });
+  const pageItems = Object.entries(byCheck).sort(([,a],[,b]) =>
+    (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9)
+  );
+
+  // ── Document-wide issues (failed checks with no overlays anywhere) ───────
+  const checksWithOverlay = new Set(state.overlays.map(o => o.check_id));
+  const docItems = state.checks
+    .filter(c => (c.status === 'fail' || c.status === 'warning') && !checksWithOverlay.has(c.id))
+    .sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9));
+
+  if (pageItems.length === 0 && docItems.length === 0) {
+    list.innerHTML = '<div class="page-issues-ok">✓ No issues on this page</div>';
+    return;
+  }
+
+  let html = '';
+
+  if (pageItems.length > 0) {
+    html += '<div class="pi-section-label">On this page</div>';
+    pageItems.forEach(([checkId, c]) => {
+      const msgs = [...c.messages].slice(0, 3);
+      html += `<div class="page-issue-item ${escHtml(c.status)}"
+                   onclick="selectCheck('${escHtml(checkId)}')">
+        <span class="pi-icon">${STATUS_ICON[c.status] || '·'}</span>
+        <div>
+          <div class="pi-name">${escHtml(c.name)}</div>
+          ${msgs.map(m => `<div class="pi-msg">${escHtml(m)}</div>`).join('')}
+        </div>
+      </div>`;
+    });
+  }
+
+  if (docItems.length > 0) {
+    html += '<div class="pi-section-label' + (pageItems.length ? ' pi-section-sep' : '') + '">Document-wide</div>';
+    docItems.forEach(c => {
+      html += `<div class="page-issue-item ${escHtml(c.status)}"
+                   onclick="selectCheck('${escHtml(c.id)}')">
+        <span class="pi-icon">${STATUS_ICON[c.status] || '·'}</span>
+        <div>
+          <div class="pi-name">${escHtml(c.name)}</div>
+          <div class="pi-msg">${escHtml(c.message)}</div>
+        </div>
+      </div>`;
+    });
+  }
+
+  list.innerHTML = html;
+}
+
+function renderOverlays() {
+  const layer = document.getElementById('overlay-layer');
+  layer.innerHTML = '';
+  if (!document.getElementById('overlays-on').checked) return;
+
+  const pg = state.pages[state.currentPage];
+  if (!pg) return;
+
+  const img = document.getElementById('page-img');
+  const dispW = img.offsetWidth;
+  const dispH = img.offsetHeight;
+  if (!dispW || !dispH) return;
+
+  const scaleX = dispW / pg.width;
+  const scaleY = dispH / pg.height;
+
+  const pageOverlays = state.overlays.filter(o => o.page === state.currentPage);
+
+  pageOverlays.forEach(o => {
+    const [x0, y0, x1, y1] = o.rect;
+    const left   = x0 * scaleX;
+    const top    = y0 * scaleY;
+    const width  = (x1 - x0) * scaleX;
+    const height = (y1 - y0) * scaleY;
+    if (width < 1 || height < 1) return;
+
+    const box = document.createElement('div');
+    box.className = `overlay-box ${o.status}`;
+    if (o.level === 'page') box.classList.add('page-level');
+    const isDimmed = state.selectedCheckId && o.check_id !== state.selectedCheckId;
+    if (isDimmed) box.classList.add('dimmed');
+
+    box.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
+
+    box.addEventListener('mouseenter', ev => showTooltip(ev, o));
+    box.addEventListener('mousemove',  ev => moveTooltip(ev));
+    box.addEventListener('mouseleave', hideTooltip);
+    box.addEventListener('click', ev => {
+      ev.stopPropagation();
+      selectCheck(o.check_id);
+    });
+
+    layer.appendChild(box);
+  });
+}
+
+function changePage(delta) {
+  const next = state.currentPage + delta;
+  if (next < 0 || next >= state.pages.length) return;
+  renderPage(next);
+}
+
+function updatePageNav() {
+  const total = state.pages.length;
+  const cur   = state.currentPage + 1;
+  document.getElementById('page-indicator').textContent = `Page ${cur} / ${total}`;
+  document.getElementById('btn-prev').disabled = state.currentPage === 0;
+  document.getElementById('btn-next').disabled = state.currentPage >= total - 1;
+}
+
+// ── Tooltip ───────────────────────────────────────────────────────────────────
+const tooltip = document.getElementById('tooltip');
+
+function showTooltip(ev, overlay) {
+  tooltip.innerHTML = `<strong>${escHtml(overlay.check_name)}</strong>${escHtml(overlay.message)}`;
+  tooltip.style.display = 'block';
+  moveTooltip(ev);
+}
+function moveTooltip(ev) {
+  tooltip.style.left = (ev.clientX + 14) + 'px';
+  tooltip.style.top  = (ev.clientY - 10) + 'px';
+}
+function hideTooltip() { tooltip.style.display = 'none'; }
+
+// ── Finalize ──────────────────────────────────────────────────────────────────
+function finalize(summary, synthesis) {
+  document.getElementById('scan-progress').style.display = 'none';
+
+  const bar = document.getElementById('summary-bar');
+  bar.style.display = 'flex';
+  document.getElementById('summary-title').textContent = 'Scan complete';
+  document.getElementById('chip-total').textContent   = `${summary.total} checks`;
+  document.getElementById('chip-pass').textContent    = `✓ ${summary.passed} passed`;
+  document.getElementById('chip-fail').textContent    = `✗ ${summary.failed} failed`;
+  document.getElementById('chip-warning').textContent = `⚠ ${summary.warnings} warnings`;
+  const errChip = document.getElementById('chip-error');
+  if (summary.errors > 0) {
+    errChip.textContent = `${summary.errors} errors`;
+    errChip.style.display = '';
+  }
+
+  if (synthesis) {
+    const sec = document.getElementById('synthesis-section');
+    sec.classList.add('visible');
+    document.getElementById('synthesis-loading').style.display = 'none';
+    document.getElementById('synthesis-text').innerHTML = marked.parse(synthesis);
+  } else {
+    document.getElementById('synthesis-section').classList.remove('visible');
+  }
+}
+
+// ── Utilities ─────────────────────────────────────────────────────────────────
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Re-render overlays on window resize
+window.addEventListener('resize', renderOverlays);
+</script>
+</body>
+</html>
